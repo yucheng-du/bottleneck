@@ -76,67 +76,46 @@ mover(char *name,
 
 /* dtype = [['float64'], ['float32']] */
 MOVE(move_sum, DTYPE0) {
-    Py_ssize_t count;
-    npy_DTYPE0 asum, ai, aold;
     INIT(NPY_DTYPE0)
     BN_BEGIN_ALLOW_THREADS
     WHILE {
-        asum = count = 0;
-        WHILE0 {
-            ai = AI(DTYPE0);
-            if (ai == ai) {
-                asum += ai;
-                count += 1;
-            }
-            YI(DTYPE0) = BN_NAN;
-        }
+        npy_DTYPE0 prefix = 0;
+        Py_ssize_t count = 0;
+        it.i = 0;
         WHILE1 {
-            ai = AI(DTYPE0);
+            npy_DTYPE0 ai = AI(DTYPE0);
             if (ai == ai) {
-                asum += ai;
-                count += 1;
+                prefix += ai;
+                count++;
             }
-            YI(DTYPE0) = count >= min_count ? asum : BN_NAN;
+            YI(DTYPE0) = count >= min_count ? prefix : BN_NAN;
         }
         WHILE2 {
-            ai = AI(DTYPE0);
-            aold = AOLD(DTYPE0);
-            if (ai == ai) {
-                if (aold == aold) {
-                    asum += ai - aold;
-                } else {
-                    asum += ai;
+            npy_intp start = it.i;
+            npy_intp width = it.length - start < window ? it.length - start : window;
+            npy_intp j;
+            npy_DTYPE0 suffix = 0;
+            /* Each window consists of a suffix of the preceding block and
+               a prefix of this one. Store the suffix in the output slot. */
+            for (j = window - 1; j > 0; j--) {
+                npy_DTYPE0 ai = AX(DTYPE0, start - window + j);
+                if (ai == ai) suffix += ai;
+                if (j <= width) YX(DTYPE0, start + j - 1) = suffix;
+            }
+            if (width == window) YX(DTYPE0, start + width - 1) = 0;
+            prefix = 0;
+            for (j = 0; j < width; j++) {
+                npy_DTYPE0 ai = AI(DTYPE0);
+                npy_DTYPE0 aold = AOLD(DTYPE0);
+                npy_DTYPE0 total;
+                if (ai == ai) {
+                    prefix += ai;
                     count++;
                 }
-            } else {
-                if (aold == aold) {
-                    asum -= aold;
-                    count--;
-                }
+                count -= aold == aold;
+                total = YX(DTYPE0, it.i) + prefix;
+                YI(DTYPE0) = count >= min_count ? total : BN_NAN;
             }
-            /* Subtracting a value near the top of the dtype range can erase
-               the numbers that remain in the window. Add those directly. */
-            if (aold == aold) {
-                double aold_abs = fabs((double)aold);
-                double asum_abs = fabs((double)asum);
-                double abs_cut = sizeof(ai) == sizeof(double) ? 1.0e6 : 1.0e3;
-                double rel_cut = sizeof(ai) == sizeof(double) ? 1.0e3 : 50.0;
-                if (aold_abs > abs_cut &&
-                    aold_abs > rel_cut * (asum_abs + 1.0)) {
-                    npy_intp j;
-                    npy_intp start = it.i - window + 1;
-                    asum = 0;
-                    count = 0;
-                    for (j = start; j <= it.i; j++) {
-                        npy_DTYPE0 v = AX(DTYPE0, j);
-                        if (v == v) {
-                            asum += v;
-                            count++;
-                        }
-                    }
-                }
-            }
-            YI(DTYPE0) = count >= min_count ? asum : BN_NAN;
         }
         NEXT2
     }
@@ -1073,11 +1052,6 @@ static char move_sum_doc[] =
 move_sum(a, window, min_count=None, axis=-1)
 
 Moving window sum along the specified axis, optionally ignoring NaNs.
-
-This function cannot handle input arrays that contain Inf. When the
-window contains Inf, the output will correctly be Inf. However, when Inf
-moves out of the window, the remaining output values in the slice will
-incorrectly be NaN.
 
 Parameters
 ----------

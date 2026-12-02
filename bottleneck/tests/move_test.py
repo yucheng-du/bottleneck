@@ -271,3 +271,17 @@ def test_move_sum_after_large_value_leaves():
     desired = bn.slow.move_sum(c, window=3, min_count=1)
     assert actual[-1] == np.float32(27.0)
     assert_array_almost_equal(actual, desired, 5)
+
+
+def test_move_sum_after_successively_smaller_values():
+    x = 100.0 ** np.arange(9, -1, -1)
+    x[1] += 4
+    for scale in (2.0**-60, 1.0, 2.0**60):
+        a = scale * x
+        assert_equal(bn.move_sum(a, 2)[1:], a[:-1] + a[1:])
+
+
+def test_move_sum_after_infinities():
+    x = np.array([np.inf, -np.inf, np.nan, 1, 2, 3])
+    result = bn.move_sum(x, 2, min_count=1)
+    assert_equal(result, [np.inf, np.nan, -np.inf, 1, 3, 5])
